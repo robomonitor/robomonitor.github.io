@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RoboMonitor | Label-Efficient Runtime Monitoring of Robot Task Execution via Predictive Representation Learning</title>
+  <meta name="description" content="RoboMonitor learns from multi-camera robot trajectories to track execution phases, detect failures, and recognize task completion across four manipulation tasks.">
+  <link rel="canonical" href="https://robomonitor.github.io/">
+  <meta property="og:title" content="RoboMonitor — Runtime Monitoring of Robot Task Execution">
+  <meta property="og:description" content="RoboMonitor identifies execution phases, detects failures, and recognizes task completion using a task instruction and recent camera observations.">
+  <meta property="og:image" content="https://robomonitor.github.io/media/preview.jpg">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://robomonitor.github.io/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="media/mark.svg">
+  <link rel="preload" href="media/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="site.js"></script>
+</head>
+<body>
+  <header id="top">
+    <h1>
+      <span class="wordmark"><img src="media/mark.svg" alt="" width="58" height="58">Robo<span>Monitor</span></span>
+      Label-Efficient Runtime Monitoring of Robot Task Execution via Predictive Representation Learning
+    </h1>
+    <div class="authors">
+      <div>
+        <a href="https://abhiroopajith.github.io/">Abhiroop Ajith<sup>1,2,*</sup></a>
+        <a href="mailto:gokul.sathya_narayanan@siemens.com">Gokul Narayanan<sup>1,†</sup></a>
+        <span>Kyle Coelho<sup>1</sup></span>
+        <span>Tingji Zhao<sup>1</sup></span>
+        <span>Yash Shahapurkar<sup>1</sup></span>
+      </div>
+      <div>
+        <span>Brian Zhu<sup>1</sup></span>
+        <span>Melih Erdogan<sup>1</sup></span>
+        <span>Ted Krubasik<sup>1</sup></span>
+        <a href="https://cchamzas.com/">Constantinos Chamzas<sup>2</sup></a>
+        <span>Eugen Solowjow<sup>1</sup></span>
+      </div>
+    </div>
+    <div class="affiliations">
+      <span><sup>1</sup>Siemens Corporation</span>
+      <span><sup>2</sup>ELPIS Lab, Worcester Polytechnic Institute</span>
+    </div>
+    <p class="note">
+      <span><sup>*</sup>Work conducted during Abhiroop Ajith’s internship at Siemens Corporation.</span>
+      <span><sup>†</sup>Corresponding author</span>
+    </p>
+    <nav aria-label="Project resources">
+      <a href="https://arxiv.org/pdf/2609.30715">
+        <svg viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h5"/></svg>Paper
+      </a>
+      <a href="https://arxiv.org/abs/2609.30715">
+        <svg viewBox="0 0 24 24"><path d="M3 3l18 18M6 21L18 3M8 3l10 12"/></svg>arXiv
+      </a>
+      <a href="#examples">
+        <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path fill="currentColor" d="M10 9l5 3-5 3z"/></svg>Examples
+      </a>
+      <a href="#bibtex">
+        <svg viewBox="0 0 24 24"><path d="M9 4H8q-2 0-2 2v3q0 3-3 3 3 0 3 3v3q0 2 2 2h1m6-16h1q2 0 2 2v3q0 3 3 3-3 0-3 3v3q0 2-2 2h-1"/></svg>BibTeX
+      </a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="sequence media-group">
+      <div class="shots">
+        <figure>
+          <video muted playsinline loop poster="media/drop.webp" src="media/drop.mp4" aria-label="The orange reel slips out of the left gripper and falls onto the table."></video>
+          <figcaption class="fail">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6m0-6-6 6"/></svg>
+            Failure detected
+          </figcaption>
+        </figure>
+        <figure>
+          <video muted playsinline loop poster="media/retry.webp" src="media/retry.mp4" aria-label="The left gripper picks the dropped reel up from the table."></video>
+          <figcaption class="retry">
+            <svg viewBox="0 0 24 24"><path d="M4 10a8.5 8.5 0 1 1 1 7M4 4v6h6"/></svg>
+            Recovery
+          </figcaption>
+        </figure>
+        <figure>
+          <video muted playsinline loop poster="media/place.webp" src="media/place.mp4" aria-label="The right arm takes the reel and lowers it into the black tote."></video>
+          <figcaption class="success">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>
+            Task complete
+          </figcaption>
+        </figure>
+      </div>
+      <p class="lead">During reel packing, <strong>RoboMonitor</strong> detects a dropped reel. The task planner initiates a recovery sequence, enabling the robot to complete the handover and placement.</p>
+      <p class="note">Excerpts from a single real-world trial. The final sequence is shown at 2× speed.</p>
+    </div>
+
+    <section>
+      <h2>Runtime monitoring and recovery</h2>
+      <p>A robot can execute a grasp command and still fail to acquire the object. For a bimanual handover, the task planner must determine whether the first arm has secured the object before initiating the transfer.</p>
+      <p><strong>RoboMonitor</strong> is a vision-language model that identifies the current execution phase, detects failures, and recognizes task completion. At runtime, the model receives only the task instruction and eight consecutive observations from two or three cameras. A separate task planner uses these predictions to select the next skill or initiate a predefined recovery.</p>
+      <figure class="views media-group">
+        <video muted loop playsinline preload="none" src="media/views.mp4" poster="media/views.webp" aria-label="Simultaneous front and wrist views of a robot picking up an electronic component and inserting it in a test fixture."></video>
+        <figcaption>Synchronized views of electronic component insertion at 4× speed. From left to right, the front camera captures the arm trajectory, the right wrist camera shows the grasp, and the left wrist camera shows the insertion.</figcaption>
+      </figure>
+      <p>We evaluated the integrated system in 40 real-world reel-packing trials and 40 simulated toolbox-sorting trials. In reel packing, RoboMonitor detected 15 of 18 failure events. The robot successfully recovered from 13 of the 15 detected failures. We observed no false recovery triggers in either setting.</p>
+      <table>
+        <caption>Closed-loop execution on two bimanual UR7e systems</caption>
+        <thead><tr><th scope="col">Outcome</th><th scope="col">Reel packing<br><small>Real robot</small></th><th scope="col">Toolbox sorting<br><small>Isaac Sim</small></th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Failures detected</th><td>15 / 18</td><td>11 / 12</td></tr>
+          <tr><th scope="row">Successful recoveries</th><td>13 / 15</td><td>11 / 11</td></tr>
+          <tr><th scope="row">False recovery triggers</th><td>0</td><td>0</td></tr>
+          <tr><th scope="row">Trials completed</th><td><strong>35 / 40</strong></td><td><strong>39 / 40</strong></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="examples" class="media-group">
+      <h2>Task completion and failure examples</h2>
+      <p>The paired sequences illustrate successful and unsuccessful executions of three manipulation tasks. In toolbox sorting, for example, a single screwdriver remaining on the work surface indicates an incomplete task.</p>
+      <div class="choices" role="group" aria-label="Choose a task">
+        <button aria-pressed="true" aria-controls="sort">Toolbox sorting</button>
+        <button aria-pressed="false" aria-controls="insert">Component insertion</button>
+        <button aria-pressed="false" aria-controls="reel">Reel packing</button>
+      </div>
+      <div id="sort" class="pair">
+        <figure>
+          <video muted loop playsinline preload="none" src="media/sort.mp4" poster="media/sort.webp" aria-label="Simulated robot sorts the last screwdriver into the toolbox."></video>
+          <figcaption><strong class="success">Complete</strong> All tools are in the toolbox.</figcaption>
+        </figure>
+        <figure>
+          <video muted loop playsinline preload="none" src="media/sort-miss.mp4" poster="media/sort-miss.webp" aria-label="A screwdriver is left on the work surface."></video>
+          <figcaption><strong class="fail">Failure</strong> A screwdriver remains on the table.</figcaption>
+        </figure>
+      </div>
+      <div id="insert" class="pair" hidden>
+        <figure>
+          <video muted loop playsinline preload="none" src="media/insert.mp4" poster="media/insert.webp" aria-label="A gripper seats the component in its test module."></video>
+          <figcaption><strong class="success">Complete</strong> The component is seated in the fixture.</figcaption>
+        </figure>
+        <figure>
+          <video muted loop playsinline preload="none" src="media/insert-miss.mp4" poster="media/insert-miss.webp" aria-label="The gripper moves away from an empty test module."></video>
+          <figcaption><strong class="fail">Failure</strong> The fixture remains empty.</figcaption>
+        </figure>
+      </div>
+      <div id="reel" class="pair" hidden>
+        <figure>
+          <video muted loop playsinline preload="none" src="media/reel.mp4" poster="media/reel.webp" aria-label="The second arm receives the reel and places it in the tote."></video>
+          <figcaption><strong class="success">Complete</strong> The second arm places the reel in the tote.</figcaption>
+        </figure>
+        <figure>
+          <video muted loop playsinline preload="none" src="media/reel-miss.mp4" poster="media/reel-miss.webp" aria-label="A white reel falls before the other arm can take it."></video>
+          <figcaption><strong class="fail">Failure</strong> The first arm drops the reel before handover.</figcaption>
+        </figure>
+      </div>
+      <p class="note">Each sequence indicates its playback speed.</p>
+    </section>
+
+    <section>
+      <h2 id="training">Learning from robot policy data</h2>
+      <p>We pre-train RoboMonitor on 25 hours of multi-camera trajectories collected during policy development across 12 manipulation tasks and two robot platforms. These recordings provide synchronized images, robot states, and action commands. Pre-training requires no annotations of execution phase, failure, or task completion.</p>
+      <figure id="pretraining" class="montage media-group">
+        <video muted loop playsinline preload="none" src="media/policy-data.mp4" poster="media/policy-data.webp" aria-label="Nine robot recordings showing grasping, sorting, packing, and object transfer across different workcells."></video>
+        <figcaption>Selected trajectories from robot policy development. The recordings capture variation in object geometry, workspace layout, and manipulation strategy.</figcaption>
+      </figure>
+      <h3>Predictive pre-training</h3>
+      <p>Given recent camera observations, the current robot state, and a sequence of commands, the model predicts the visual features of a future observation. A frozen visual encoder provides the prediction targets. Two complementary objectives train the model to reconstruct features in masked image regions and infer executed commands from changes in the visual representation.</p>
+      <figure class="diagram">
+        <a href="media/pretraining.webp" aria-label="Enlarge the pre-training diagram">
+          <img loading="lazy" src="media/pretraining.webp" width="2200" height="1130" alt="The visual and context encoders learn through action-conditioned future prediction, masked present prediction and inverse dynamics.">
+        </a>
+        <figcaption>We transfer the visual and context encoders to the execution monitor. Only the pre-training stage requires robot states and commands.</figcaption>
+      </figure>
+      <h3 id="sft">Temporal supervised fine-tuning</h3>
+      <p>We fine-tune a single monitor on four manipulation tasks. Each labeled timestep specifies the execution phase, whether a failure has occurred, and whether the task is complete.</p>
+      <figure id="fine-tuning" class="montage media-group">
+        <video muted loop playsinline preload="none" src="media/fine-tuning.mp4" poster="media/fine-tuning.webp" aria-label="Four successful sequences followed in reading order by four failures across humanoid grasping, component insertion, toolbox sorting, and reel packing."></video>
+        <figcaption>The first four sequences show <strong class="success">task completion</strong> and the remaining four show <strong class="fail">failure</strong>. Green and red borders mark these outcomes as they occur. Playback speeds are indicated in each sequence.</figcaption>
+      </figure>
+      <p>An execution monitor must distinguish phase transitions from short-term variation in camera observations. During transport, for example, the estimated phase should remain stable as the object moves through the workspace.</p>
+      <p>We apply supervision at each labeled timestep in an observation window. Causal attention restricts each prediction to the instruction and observations available at that timestep. Within a window, a consistency loss discourages transient phase changes. Across overlapping windows, a second loss penalizes disagreement in phase and failure predictions at shared timestamps.</p>
+      <figure class="diagram">
+        <a href="media/monitor.webp" aria-label="Enlarge the monitor architecture">
+          <img loading="lazy" src="media/monitor.webp" width="2200" height="548" alt="A causal vision-language model and a frozen context encoder supply features to the phase, completion and failure heads.">
+        </a>
+        <figcaption>The monitor combines features from a causal vision-language model and a frozen copy of the pre-trained encoders. At deployment, the task planner receives predictions for the final timestep in each window.</figcaption>
+      </figure>
+      <p>In an ablation study on Qwen3-VL with 52 labeled episodes, temporal fine-tuning reduced the mean spurious phase-switch rate from <strong>15.23%</strong> to <strong>4.95%</strong> relative to pointwise fine-tuning. A switch is spurious when the predicted phase changes between successive observations while the annotated phase remains constant.</p>
+    </section>
+
+    <section id="results">
+      <h2>Label efficiency across four manipulation tasks</h2>
+      <p>We compared two fine-tuning budgets of 52 and 100 labeled episodes. The smaller set contained 13 episodes each of reel packing, electronic component insertion, toolbox sorting, and humanoid grasping. We evaluated all models on the same 7,022 observation windows from 66 held-out episodes.</p>
+      <p>With 52 labeled episodes, RoboMonitor achieved <strong>93.1% mean phase accuracy</strong> and <strong>85.9% macro recall</strong>. Its phase accuracy exceeded that of both Robometer and Qwen3-VL trained on 100 episodes.</p>
+      <p>Failure detection showed greater sensitivity to the annotation budget. At 52 episodes, Robometer achieved the highest failure average precision (AP), at 59.39% compared with 45.87% for RoboMonitor. At 100 episodes, RoboMonitor achieved the highest failure AP, at 72.01%.</p>
+      <table class="benchmark">
+        <caption>Offline monitoring performance (%)</caption>
+        <thead><tr><th scope="col">Model</th><th scope="col">Phase<br>accuracy</th><th scope="col">Completion<br>AP</th><th scope="col">Failure<br>AP</th></tr></thead>
+        <tbody>
+          <tr class="budget"><th scope="rowgroup" colspan="4">52 labeled episodes</th></tr>
+          <tr><th scope="row">RoboMonitor</th><td><strong>93.09</strong></td><td><strong>87.60</strong></td><td>45.87</td></tr>
+          <tr><th scope="row">Robometer</th><td>88.77</td><td>85.42</td><td><strong>59.39</strong></td></tr>
+          <tr><th scope="row">Qwen3-VL</th><td>86.76</td><td>74.01</td><td>46.37</td></tr>
+        </tbody>
+        <tbody>
+          <tr class="budget"><th scope="rowgroup" colspan="4">100 labeled episodes</th></tr>
+          <tr><th scope="row">RoboMonitor</th><td><strong>93.63</strong></td><td><strong>92.29</strong></td><td><strong>72.01</strong></td></tr>
+          <tr><th scope="row">Robometer</th><td>91.65</td><td>90.98</td><td>67.68</td></tr>
+          <tr><th scope="row">Qwen3-VL</th><td>91.19</td><td>84.81</td><td>60.96</td></tr>
+        </tbody>
+      </table>
+      <p class="note">All models use 4B backbones and temporal fine-tuning. Values are means over two fine-tuning seeds. Bold indicates the highest mean for each metric at a given annotation budget.</p>
+    </section>
+
+    <section id="bibtex">
+      <div class="citation-heading">
+        <h2>BibTeX</h2>
+        <button id="copy" aria-live="polite">
+          <svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H3v13h2"/></svg>
+          <span>Copy</span>
+        </button>
+      </div>
+      <pre><code>@misc{ajith2026robomonitor,
+  title = {{RoboMonitor}: Label-Efficient Runtime Monitoring of
+           Robot Task Execution via Predictive Representation Learning},
+  author = {Abhiroop Ajith and Gokul Narayanan and Kyle Coelho and
+            Tingji Zhao and Yash Shahapurkar and Brian Zhu and
+            Melih Erdogan and Ted Krubasik and Constantinos Chamzas and
+            Eugen Solowjow},
+  year = {2026},
+  eprint = {2609.30715},
+  archivePrefix = {arXiv},
+  primaryClass = {cs.RO},
+  url = {https://arxiv.org/abs/2609.30715}
+}</code></pre>
+    </section>
+  </main>
+  <footer>
+    <a href="#top">Back to top ↑</a>
+  </footer>
+</body>
+</html>
