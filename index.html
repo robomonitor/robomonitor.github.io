@@ -44,7 +44,7 @@
       <span><sup>2</sup>ELPIS Lab, Worcester Polytechnic Institute</span>
     </div>
     <p class="note">
-      <span><sup>*</sup>Work conducted during Abhiroop Ajith’s internship at Siemens Corporation.</span>
+      <span><sup>*</sup>Work done during internship.</span>
       <span><sup>†</sup>Corresponding author</span>
     </p>
     <nav aria-label="Project resources">
@@ -89,7 +89,6 @@
         </figure>
       </div>
       <p class="lead">During reel packing, <strong>RoboMonitor</strong> detects a dropped reel. The task planner initiates a recovery sequence, enabling the robot to complete the handover and placement.</p>
-      <p class="note">Excerpts from a single real-world trial. The final sequence is shown at 2× speed.</p>
     </div>
 
     <section>
@@ -151,7 +150,6 @@
           <figcaption><strong class="fail">Failure</strong> The first arm drops the reel before handover.</figcaption>
         </figure>
       </div>
-      <p class="note">Each sequence indicates its playback speed.</p>
     </section>
 
     <section>
@@ -169,11 +167,11 @@
         </a>
         <figcaption>We transfer the visual and context encoders to the execution monitor. Only the pre-training stage requires robot states and commands.</figcaption>
       </figure>
-      <h3 id="sft">Temporal supervised fine-tuning</h3>
+      <h3 id="sft">Temporal supervised fine-tuning (SFT)</h3>
       <p>We fine-tune a single monitor on four manipulation tasks. Each labeled timestep specifies the execution phase, whether a failure has occurred, and whether the task is complete.</p>
       <figure id="fine-tuning" class="montage media-group">
         <video muted loop playsinline preload="none" src="media/fine-tuning.mp4" poster="media/fine-tuning.webp" aria-label="Four successful sequences followed in reading order by four failures across humanoid grasping, component insertion, toolbox sorting, and reel packing."></video>
-        <figcaption>The first four sequences show <strong class="success">task completion</strong> and the remaining four show <strong class="fail">failure</strong>. Green and red borders mark these outcomes as they occur. Playback speeds are indicated in each sequence.</figcaption>
+        <figcaption>The first four sequences show <strong class="success">task completion</strong> and the remaining four show <strong class="fail">failure</strong>. Green and red borders mark these outcomes as they occur.</figcaption>
       </figure>
       <p>An execution monitor must distinguish phase transitions from short-term variation in camera observations. During transport, for example, the estimated phase should remain stable as the object moves through the workspace.</p>
       <p>We apply supervision at each labeled timestep in an observation window. Causal attention restricts each prediction to the instruction and observations available at that timestep. Within a window, a consistency loss discourages transient phase changes. Across overlapping windows, a second loss penalizes disagreement in phase and failure predictions at shared timestamps.</p>
@@ -183,31 +181,104 @@
         </a>
         <figcaption>The monitor combines features from a causal vision-language model and a frozen copy of the pre-trained encoders. At deployment, the task planner receives predictions for the final timestep in each window.</figcaption>
       </figure>
-      <p>In an ablation study on Qwen3-VL with 52 labeled episodes, temporal fine-tuning reduced the mean spurious phase-switch rate from <strong>15.23%</strong> to <strong>4.95%</strong> relative to pointwise fine-tuning. A switch is spurious when the predicted phase changes between successive observations while the annotated phase remains constant.</p>
+      <p>To isolate the effect of temporal supervision, we fine-tuned Qwen3-VL on 52 episodes using the same observation windows. Pointwise SFT supervises only the final timestep and omits both consistency losses. Temporal SFT reduced the mean spurious phase-switch rate from <strong>15.23%</strong> to <strong>4.95%</strong>. A switch is spurious when the predicted phase changes between successive observations while the annotated phase remains constant.</p>
     </section>
 
     <section id="results">
-      <h2>Label efficiency across four manipulation tasks</h2>
+      <h2>Label efficiency and temporal stability</h2>
       <p>We compared two fine-tuning budgets of 52 and 100 labeled episodes. The smaller set contained 13 episodes each of reel packing, electronic component insertion, toolbox sorting, and humanoid grasping. We evaluated all models on the same 7,022 observation windows from 66 held-out episodes.</p>
       <p>With 52 labeled episodes, RoboMonitor achieved <strong>93.1% mean phase accuracy</strong> and <strong>85.9% macro recall</strong>. Its phase accuracy exceeded that of both Robometer and Qwen3-VL trained on 100 episodes.</p>
       <p>Failure detection showed greater sensitivity to the annotation budget. At 52 episodes, Robometer achieved the highest failure average precision (AP), at 59.39% compared with 45.87% for RoboMonitor. At 100 episodes, RoboMonitor achieved the highest failure AP, at 72.01%.</p>
-      <table class="benchmark">
-        <caption>Offline monitoring performance (%)</caption>
-        <thead><tr><th scope="col">Model</th><th scope="col">Phase<br>accuracy</th><th scope="col">Completion<br>AP</th><th scope="col">Failure<br>AP</th></tr></thead>
-        <tbody>
-          <tr class="budget"><th scope="rowgroup" colspan="4">52 labeled episodes</th></tr>
-          <tr><th scope="row">RoboMonitor</th><td><strong>93.09</strong></td><td><strong>87.60</strong></td><td>45.87</td></tr>
-          <tr><th scope="row">Robometer</th><td>88.77</td><td>85.42</td><td><strong>59.39</strong></td></tr>
-          <tr><th scope="row">Qwen3-VL</th><td>86.76</td><td>74.01</td><td>46.37</td></tr>
-        </tbody>
-        <tbody>
-          <tr class="budget"><th scope="rowgroup" colspan="4">100 labeled episodes</th></tr>
-          <tr><th scope="row">RoboMonitor</th><td><strong>93.63</strong></td><td><strong>92.29</strong></td><td><strong>72.01</strong></td></tr>
-          <tr><th scope="row">Robometer</th><td>91.65</td><td>90.98</td><td>67.68</td></tr>
-          <tr><th scope="row">Qwen3-VL</th><td>91.19</td><td>84.81</td><td>60.96</td></tr>
-        </tbody>
-      </table>
-      <p class="note">All models use 4B backbones and temporal fine-tuning. Values are means over two fine-tuning seeds. Bold indicates the highest mean for each metric at a given annotation budget.</p>
+      <p>At 52 episodes, Qwen3-VL with Temporal SFT had the lowest spurious switch rate (4.95%), followed by Robometer (5.27%) and RoboMonitor (5.58%). At 100 episodes, RoboMonitor achieved both the lowest switch rate (<strong>3.17%</strong>) and the highest phase accuracy (<strong>93.63%</strong>).</p>
+      <div class="benchmark-scroll" role="region" aria-label="Offline monitoring results" tabindex="0">
+        <table class="benchmark" aria-describedby="benchmark-note">
+          <caption><span>Offline monitoring performance (%)</span></caption>
+          <thead>
+            <tr>
+              <th scope="col">Model</th>
+              <th scope="col">Phase<br>accuracy</th>
+              <th scope="col">Phase macro<br>recall</th>
+              <th scope="col">Completion<br>AP</th>
+              <th scope="col">Failure<br>AP</th>
+              <th scope="col">Spurious<br>switch rate ↓</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="budget"><th scope="rowgroup" colspan="6"><span>52 labeled episodes</span></th></tr>
+            <tr>
+              <th scope="row">RoboMonitor-4B<small>Temporal SFT</small></th>
+              <td><strong>93.09</strong> <small>± 0.29</small></td>
+              <td><strong>85.85</strong> <small>± 0.41</small></td>
+              <td><strong>87.60</strong> <small>± 0.01</small></td>
+              <td>45.87 <small>± 0.68</small></td>
+              <td>5.58 <small>± 0.22</small></td>
+            </tr>
+            <tr>
+              <th scope="row">Robometer-4B<small>Temporal SFT</small></th>
+              <td>88.77 <small>± 1.06</small></td>
+              <td>81.78 <small>± 0.41</small></td>
+              <td>85.42 <small>± 0.31</small></td>
+              <td><strong>59.39</strong> <small>± 3.11</small></td>
+              <td>5.27 <small>± 0.40</small></td>
+            </tr>
+            <tr>
+              <th scope="row">Qwen3-VL-4B<small>Temporal SFT</small></th>
+              <td>86.76 <small>± 2.29</small></td>
+              <td>74.23 <small>± 5.69</small></td>
+              <td>74.01 <small>± 10.85</small></td>
+              <td>46.37 <small>± 6.99</small></td>
+              <td><strong>4.95</strong> <small>± 0.12</small></td>
+            </tr>
+            <tr>
+              <th scope="row">Qwen3-VL-4B<small>Pointwise SFT</small></th>
+              <td>85.42 <small>± 0.58</small></td>
+              <td>73.93 <small>± 0.99</small></td>
+              <td>70.14 <small>± 2.29</small></td>
+              <td>30.34 <small>± 1.16</small></td>
+              <td>15.23 <small>± 7.30</small></td>
+            </tr>
+          </tbody>
+          <tbody>
+            <tr class="budget"><th scope="rowgroup" colspan="6"><span>100 labeled episodes</span></th></tr>
+            <tr>
+              <th scope="row">RoboMonitor-4B<small>Temporal SFT</small></th>
+              <td><strong>93.63</strong> <small>± 1.04</small></td>
+              <td><strong>88.55</strong> <small>± 0.73</small></td>
+              <td><strong>92.29</strong> <small>± 1.17</small></td>
+              <td><strong>72.01</strong> <small>± 0.14</small></td>
+              <td><strong>3.17</strong> <small>± 0.04</small></td>
+            </tr>
+            <tr>
+              <th scope="row">Robometer-4B<small>Temporal SFT</small></th>
+              <td>91.65 <small>± 0.02</small></td>
+              <td>86.22 <small>± 0.12</small></td>
+              <td>90.98 <small>± 0.01</small></td>
+              <td>67.68 <small>± 0.43</small></td>
+              <td>3.76 <small>± 0.27</small></td>
+            </tr>
+            <tr>
+              <th scope="row">Qwen3-VL-4B<small>Temporal SFT</small></th>
+              <td>91.19 <small>± 0.01</small></td>
+              <td>82.73 <small>± 0.64</small></td>
+              <td>84.81 <small>± 0.27</small></td>
+              <td>60.96 <small>± 0.05</small></td>
+              <td>3.58 <small>± 0.16</small></td>
+            </tr>
+          </tbody>
+          <tbody>
+            <tr class="budget"><th scope="rowgroup" colspan="6"><span>Few-shot evaluation</span></th></tr>
+            <tr>
+              <th scope="row">Gemini Robotics ER&nbsp;2</th>
+              <td>74.67</td>
+              <td>61.19</td>
+              <td>64.07</td>
+              <td>32.53</td>
+              <td>17.62</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note" id="benchmark-note">Fine-tuned results show the mean ± standard deviation across two seeds. Bold marks the best mean at each annotation budget. Lower spurious switch rates are better. Gemini Robotics ER 2 received labeled examples in context without parameter updates.</p>
     </section>
 
     <section id="bibtex">
